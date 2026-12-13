@@ -37,8 +37,6 @@ const navItems = [
 
 export function AppLayout() {
   const { session, profile, loading, signOutNow } = useAuthCombined();
-  const { theme, toggleTheme } = useTheme();
-  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   if (loading) {
@@ -189,10 +187,9 @@ function ThemeToggle({ theme, toggle }: { theme: string; toggle: () => void }) {
 // Small helper so the layout file stays tidy: wraps useAuth + navigate-based sign out.
 function useAuthCombined() {
   const auth = useAuth();
-  const navigate = useNavigate();
   const signOutNow = async () => {
     await import('../lib/supabase').then(({ supabase }) => supabase.auth.signOut());
-    navigate('/login');
+    window.location.assign('/login');
   };
   return { ...auth, signOutNow };
 }
