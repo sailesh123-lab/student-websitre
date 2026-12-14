@@ -4,8 +4,6 @@ import {
   UploadCloud,
   FileText,
   Trash2,
-  CheckCircle2,
-  XCircle,
   Loader2,
   BookOpen,
   MessageSquareText,
@@ -13,7 +11,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { callAI, extractPdfText, chunkText, formatDateTime } from '../lib/utils';
+import { callAI, formatDateTime } from '../lib/utils';
 import {
   Badge,
   Button,
@@ -73,6 +71,7 @@ export function DocumentsPage() {
     setUploading(true);
     try {
       setUploadStage('Reading the PDF…');
+      const { extractPdfText, chunkText } = await import('../lib/pdf-utils');
       const { text, pages } = await extractPdfText(file);
       if (text.trim().length < 50) {
         throw new Error(
@@ -100,8 +99,12 @@ export function DocumentsPage() {
       // Chunk + embed for RAG (best effort: analysis failure still leaves a usable doc)
       setUploadStage('Analyzing with AI…');
       try {
-        const result = await callAI('document', { action: 'analyze', text, title: document.title });
-        const analysis = (result as { analysis?: DocumentAnalysis }).analysis;
+        const result = await callAI<{ analysis?: DocumentAnalysis }>('document', {
+          action: 'analyze',
+          text,
+          title: document.title,
+        });
+        const analysis = result.analysis;
         if (!analysis) throw new Error('empty analysis');
         const { error: updErr } = await supabase
           .from('documents')
@@ -114,9 +117,9 @@ export function DocumentsPage() {
         const batchSize = 48;
         for (let i = 0; i < chunks.length; i += batchSize) {
           const batch = chunks.slice(i, i + batchSize);
-          const embRes = (await callAI('embed', { texts: batch.map((c) => c.content) })) as {
-            embeddings: number[][];
-          };
+          const embRes = await callAI<{ embeddings: number[][] }>('embed', {
+            texts: batch.map((chunk) => chunk.content),
+          });
           const rows = batch.map((c, j) => ({
             document_id: document.id,
             content: c.content,
@@ -179,9 +182,14 @@ export function DocumentsPage() {
           .from('documents')
           .download(doc.file_path);
         if (error) throw error;
+        const { extractPdfText } = await import('../lib/pdf-utils');
         const { text } = await extractPdfText(new File([fileData], doc.title + '.pdf', { type: 'application/pdf' }));
-        const result = await callAI('document', { action: 'summarize', text, title: doc.title });
-        const summary = (result as { summary?: string }).summary;
+        const result = await callAI<{ summary?: string }>('document', {
+          action: 'summarize',
+          text,
+          title: doc.title,
+        });
+        const summary = result.summary;
         if (!summary) throw new Error('empty summary');
         setSummaryText(summary);
         await supabase.from('documents').update({ summary }).eq('id', doc.id);

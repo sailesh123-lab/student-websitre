@@ -46,7 +46,7 @@ export function FlashcardsPage() {
       if (!session?.user) return;
       const [deckRes, docsRes] = await Promise.all([
         supabase.from('flashcard_decks').select('*').order('created_at', { ascending: false }),
-        supabase.from('documents').select('id,title').eq('status', 'ready'),
+        supabase.from('documents').select('*').eq('status', 'ready'),
       ]);
       setDecks((deckRes.data ?? []) as FlashcardDeck[]);
       setDocuments((docsRes.data ?? []) as StudyDocument[]);
@@ -72,15 +72,19 @@ export function FlashcardsPage() {
           .from('documents')
           .download(doc.file_path);
         if (error) throw new Error('Could not read the document file.');
-        const { extractPdfText } = await import('../lib/utils');
+        const { extractPdfText } = await import('../lib/pdf-utils');
         const { text } = await extractPdfText(
           new File([fileData], doc.title + '.pdf', { type: 'application/pdf' })
         );
         documentText = text;
         title = doc.title;
       }
-      const result = await callAI('flashcards', { topic: topic.trim(), count, documentText });
-      const cards = (result as { cards?: { front: string; back: string }[] }).cards;
+      const result = await callAI<{ cards?: { front: string; back: string }[] }>('flashcards', {
+        topic: topic.trim(),
+        count,
+        documentText,
+      });
+      const cards = result.cards;
       if (!cards || cards.length === 0) throw new Error('The AI returned no cards.');
       const { data: deck, error: deckErr } = await supabase
         .from('flashcard_decks')

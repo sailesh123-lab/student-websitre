@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Send, Plus, FileText, Trash2, BrainCircuit } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -19,7 +19,6 @@ const MODE_OPTIONS: { value: LearningMode; label: string }[] = [
 export function TutorPage() {
   const { session } = useAuth();
   const { toast } = useToast();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [loading, setLoading] = useState(true);
@@ -45,7 +44,7 @@ export function TutorPage() {
           .select('*')
           .order('updated_at', { ascending: false })
           .limit(50),
-        supabase.from('documents').select('id,title,status').eq('status', 'ready'),
+        supabase.from('documents').select('*').eq('status', 'ready'),
       ]);
       setConversations((convs.data ?? []) as Conversation[]);
       setDocuments((docs.data ?? []) as StudyDocument[]);
@@ -125,10 +124,10 @@ export function TutorPage() {
           .select('*')
           .single();
         if (error) throw error;
-        conversationId = (conv as Conversation).id;
-        setActiveId(conversationId);
-        setConversations((prev) => [conv as Conversation, ...prev]);
-        setSearchParams({ c: conversationId });
+        conversationId = conv.id;
+        setActiveId(conv.id);
+        setConversations((prev) => [conv, ...prev]);
+        setSearchParams({ c: conv.id });
       }
 
       await supabase.from('messages').insert({
@@ -137,12 +136,12 @@ export function TutorPage() {
         content: text,
       });
 
-      const result = await callAI('chat', {
+      const result = await callAI<{ answer?: string }>('chat', {
         mode,
         documentId: docFilter === 'none' ? null : docFilter,
         messages: optimistic.map((m) => ({ role: m.role, content: m.content })),
       });
-      const answer = (result as { answer?: string })?.answer;
+      const answer = result.answer;
       if (!answer) throw new Error('The tutor did not return an answer. Try again.');
 
       await supabase.from('messages').insert({

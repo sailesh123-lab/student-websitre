@@ -42,7 +42,7 @@ export function QuizzesPage() {
       if (!session?.user) return;
       const [quizRes, docsRes] = await Promise.all([
         supabase.from('quizzes').select('*').order('created_at', { ascending: false }),
-        supabase.from('documents').select('id,title').eq('status', 'ready'),
+        supabase.from('documents').select('*').eq('status', 'ready'),
       ]);
       setQuizzes((quizRes.data ?? []) as Quiz[]);
       setDocuments((docsRes.data ?? []) as StudyDocument[]);
@@ -77,21 +77,21 @@ export function QuizzesPage() {
           .from('documents')
           .download(doc.file_path);
         if (error) throw new Error('Could not read the document file.');
-        const { extractPdfText } = await import('../lib/utils');
+        const { extractPdfText } = await import('../lib/pdf-utils');
         const { text } = await extractPdfText(
           new File([fileData], doc.title + '.pdf', { type: 'application/pdf' })
         );
         documentText = text;
         title = doc.title;
       }
-      const result = await callAI('quiz', {
+      const result = await callAI<{ questions?: QuizQuestion[] }>('quiz', {
         topic: topic.trim(),
         questionTypes: types,
         difficulty,
         count,
         documentText,
       });
-      const questions = (result as { questions?: QuizQuestion[] }).questions;
+      const questions = result.questions;
       if (!questions || questions.length === 0) throw new Error('The AI returned no questions.');
       const { data: saved, error: saveErr } = await supabase
         .from('quizzes')

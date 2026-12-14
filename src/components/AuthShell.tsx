@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { GraduationCap } from 'lucide-react';
 import { Button, Input } from './ui';
 

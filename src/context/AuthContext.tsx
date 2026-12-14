@@ -5,10 +5,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { ensureProfile } from '../lib/utils';
 import type { Profile } from '../lib/types';
-import type { Session } from '@supabase/supabase-js';
 
 interface AuthContextValue {
   session: Session | null;
@@ -29,9 +29,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadProfile = async (userId: string, email: string | null) => {
+  const loadProfile = async (
+    userId: string,
+    email: string | null,
+    preferredName: string | null
+  ) => {
     try {
-      const p = await ensureProfile(userId, email);
+      const p = await ensureProfile(userId, email, preferredName);
       setProfile(p);
     } catch (err) {
       console.error('Failed to load profile:', err);
@@ -45,29 +49,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then(({ data }) => {
         setSession(data.session);
         if (data.session?.user) {
-          void loadProfile(data.session.user.id, data.session.user.email ?? null);
+          const preferredName = data.session.user.user_metadata.display_name;
+          void loadProfile(
+            data.session.user.id,
+            data.session.user.email ?? null,
+            typeof preferredName === 'string' ? preferredName : null
+          );
         }
       })
-      .catch((err) => console.error('Session check failed:', err))
+      .catch((err: unknown) => console.error('Session check failed:', err))
       .finally(() => setLoading(false));
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-      if (newSession?.user) {
-        void loadProfile(newSession.user.id, newSession.user.email ?? null);
-      } else {
-        setProfile(null);
+    } = supabase.auth.onAuthStateChange(
+      (_event: AuthChangeEvent, newSession: Session | null) => {
+        setSession(newSession);
+        if (newSession?.user) {
+          const preferredName = newSession.user.user_metadata.display_name;
+          void loadProfile(
+            newSession.user.id,
+            newSession.user.email ?? null,
+            typeof preferredName === 'string' ? preferredName : null
+          );
+        } else {
+          setProfile(null);
+        }
       }
-    });
+    );
 
     return () => subscription.unsubscribe();
   }, []);
 
   const refreshProfile = async () => {
     if (session?.user) {
-      await loadProfile(session.user.id, session.user.email ?? null);
+      const preferredName = session.user.user_metadata.display_name;
+      await loadProfile(
+        session.user.id,
+        session.user.email ?? null,
+        typeof preferredName === 'string' ? preferredName : null
+      );
     }
   };
 

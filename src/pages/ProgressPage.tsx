@@ -15,8 +15,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -25,7 +23,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { formatDuration } from '../lib/utils';
-import { Card, EmptyState, PageSkeleton, ProgressBar, StatCard, Badge } from '../components/ui';
+import { Card, EmptyState, PageSkeleton, ProgressBar, StatCard } from '../components/ui';
 import type { StudyActivity } from '../lib/types';
 
 const DAY_MS = 86400000;

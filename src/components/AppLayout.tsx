@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   LayoutDashboard,
   MessageSquareText,
@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { cn } from '../lib/cn';
+import { supabase } from '../lib/supabase';
 import { displayName, initials } from '../lib/utils';
 import { Spinner } from './ui';
 
@@ -37,6 +38,7 @@ const navItems = [
 
 export function AppLayout() {
   const { session, profile, loading, signOutNow } = useAuthCombined();
+  const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   if (loading) {
@@ -188,7 +190,7 @@ function ThemeToggle({ theme, toggle }: { theme: string; toggle: () => void }) {
 function useAuthCombined() {
   const auth = useAuth();
   const signOutNow = async () => {
-    await import('../lib/supabase').then(({ supabase }) => supabase.auth.signOut());
+    await supabase.auth.signOut();
     window.location.assign('/login');
   };
   return { ...auth, signOutNow };

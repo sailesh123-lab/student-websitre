@@ -46,7 +46,7 @@ export function NotesPage() {
       if (!session?.user) return;
       const [notesRes, docsRes] = await Promise.all([
         supabase.from('notes').select('*').order('created_at', { ascending: false }),
-        supabase.from('documents').select('id,title').eq('status', 'ready'),
+        supabase.from('documents').select('*').eq('status', 'ready'),
       ]);
       setNotes((notesRes.data ?? []) as Note[]);
       setDocuments((docsRes.data ?? []) as StudyDocument[]);
@@ -72,7 +72,7 @@ export function NotesPage() {
           .from('documents')
           .download(doc!.file_path);
         if (error) throw new Error('Could not read the document file.');
-        const { extractPdfText } = await import('../lib/utils');
+        const { extractPdfText } = await import('../lib/pdf-utils');
         const { text } = await extractPdfText(
           new File([fileData], doc!.title + '.pdf', { type: 'application/pdf' })
         );
@@ -80,8 +80,12 @@ export function NotesPage() {
         title = doc!.title;
       }
 
-      const result = await callAI('notes', { topic: topic.trim(), format, documentText });
-      const content = (result as { content?: string }).content;
+      const result = await callAI<{ content?: string }>('notes', {
+        topic: topic.trim(),
+        format,
+        documentText,
+      });
+      const content = result.content;
       if (!content) throw new Error('The AI returned empty notes. Try again.');
 
       const { data: saved, error: saveErr } = await supabase

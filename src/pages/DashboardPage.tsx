@@ -14,7 +14,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { Card, StatCard, PageSkeleton, Badge, EmptyState } from '../components/ui';
-import { formatDuration, formatDate } from '../lib/utils';
+import { formatDate } from '../lib/utils';
 import type { StudyDocument, Conversation, StudyTask, QuizAttempt } from '../lib/types';
 
 export function DashboardPage() {
@@ -31,7 +31,6 @@ export function DashboardPage() {
     let cancelled = false;
     const load = async () => {
       if (!session?.user) return;
-      const uid = session.user.id;
       const [docs, convs, taskRes, attemptRes] = await Promise.all([
         supabase.from('documents').select('*').order('created_at', { ascending: false }),
         supabase.from('conversations').select('*').order('updated_at', { ascending: false }),
